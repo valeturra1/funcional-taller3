@@ -6,13 +6,13 @@ package object Huffman {
 
   // Parte 1: Funciones esenciales y sencillas
   def peso(arbol: ArbolH): Int = arbol match {
-    case Hoja(_, p) => p
-    case Nodo(_, _, _, p) => p
+    case Hoja(car, peso) => peso
+    case Nodo(izq, der, cars, peso) => peso
   }
 
   def cars(arbol: ArbolH): List[Char] = arbol match {
-    case Hoja(c, _) => List(c)
-    case Nodo(_, _, cs, _) => cs
+    case Hoja(car, peso) => List(car)
+    case Nodo(izq, der, cars, peso) => cars
   }
 
   def hacerNodoArbolH(izq: ArbolH, der: ArbolH) =
@@ -26,109 +26,132 @@ package object Huffman {
   def cadenaALista(cad: String): List[Char] = cad.toList
 
   def ocurrencias(cars: List[Char]): List[(Char, Int)] = {
-    def contarOcurrencias(cs: List[Char], acc: Map[Char, Int]): Map[Char, Int] = cs match {
-      case Nil => acc
-      case c :: tail => contarOcurrencias(tail, acc + (c -> (acc.getOrElse(c, 0) + 1)))
-    }
-    contarOcurrencias(cars, Map()).toList
+    val agrupados = cars.groupBy(x => x)
+    val contados = agrupados.map { case (c, lista) => (c, lista.length) }
+    contados.toList
+
   }
 
   def listaDeHojasOrdenadas(frecs: List[(Char, Int)]): List[Hoja] = {
-    frecs.sortBy(_._2).map { case (c, f) => Hoja(c, f) }
+    frecs.map { case (car, peso) => Hoja(car, peso) }.sortBy(hoja => (hoja.peso, hoja.car))
+
   }
 
-  def listaUnitaria(arboles: List[ArbolH]): Boolean = arboles match {
-    case _ :: Nil => true
-    case _ => false
+  def listaUnitaria(arboles: List[ArbolH]): Boolean = {
+    arboles match {
+      case _ :: Nil => true
+      case _ => false
+    }
+
   }
 
-  def combinar(arboles: List[ArbolH]): List[ArbolH] = arboles match {
-    case Nil => Nil
-    case a :: Nil => List(a)
-    case a1 :: a2 :: tail =>
-      val nuevoNodo = hacerNodoArbolH(a1, a2)
-      insertarOrdenado(nuevoNodo, tail)
-  }
+  def combinar(arboles: List[ArbolH]): List[ArbolH] = {
+    arboles match {
+      case arbol1 :: arbol2 :: resto =>
+        val nuevoNodo = hacerNodoArbolH(arbol1, arbol2)
+        val listaCompleta = nuevoNodo :: resto
+        listaCompleta.sortBy {
+          case Hoja(c, p) => (p, c)
+          case Nodo(_, _, cs, p) => (p, cs.min)
+        }
+      case _ => arboles
+    }
 
-  // Funcion auxiliar para insertar un arbol manteniendo el orden
-  private def insertarOrdenado(arbol: ArbolH, lista: List[ArbolH]): List[ArbolH] = lista match {
-    case Nil => List(arbol)
-    case h :: t =>
-      if (peso(arbol) <= peso(h)) arbol :: lista
-      else h :: insertarOrdenado(arbol, t)
   }
 
   def hastaQue(cond: List[ArbolH] => Boolean, mezclar: List[ArbolH] => List[ArbolH])
               (listaOrdenadaArboles: List[ArbolH]): List[ArbolH] = {
-    if (cond(listaOrdenadaArboles)) listaOrdenadaArboles
-    else hastaQue(cond, mezclar)(mezclar(listaOrdenadaArboles))
+    if (cond(listaOrdenadaArboles)) {
+      listaOrdenadaArboles
+    } else {
+      val nuevaLista = mezclar(listaOrdenadaArboles)
+      hastaQue(cond, mezclar)(nuevaLista)
+    }
+
   }
 
   def crearArbolDeHuffman(cars: List[Char]): ArbolH = {
     hastaQue(listaUnitaria, combinar)(listaDeHojasOrdenadas(ocurrencias(cars))).head
+
   }
 
-  // Part3 3: Decodificar
+  // Parte 3: Decodificar
   type Bit = Int
 
   def decodificar(arbol: ArbolH, bits: List[Bit]): List[Char] = {
-    def decodificarAux(arbolActual: ArbolH, bits: List[Bit]): List[Char] = arbolActual match {
-      case Hoja(c, _) =>
-        if (bits.isEmpty) List(c)
-        else c :: decodificarAux(arbol, bits)
-      case Nodo(izq, der, _, _) => bits match {
-        case Nil => Nil
-        case 0 :: tail => decodificarAux(izq, tail)
-        case 1 :: tail => decodificarAux(der, tail)
+    def decodificarAux(arbolActual: ArbolH, bitsR: List[Bit]): List[Char] = {
+      arbolActual match {
+        case Hoja(car, _) => car :: decodificarAux(arbol, bitsR)
+        case Nodo(izq, der, _, _) =>
+          bitsR match {
+            case 0 :: cola => decodificarAux(izq, cola)
+            case 1 :: cola => decodificarAux(der, cola)
+            case Nil => List()
+            case _ => List()
+          }
       }
     }
     decodificarAux(arbol, bits)
+
   }
 
   // Parte 4a: Codificando usando arboles de Huffman
   def codificar(arbol: ArbolH)(texto: List[Char]): List[Bit] = {
-    def buscarCodigo(a: ArbolH, c: Char, camino: List[Bit]): List[Bit] = a match {
-      case Hoja(car, _) => if (car == c) camino else Nil
-      case Nodo(izq, der, _, _) =>
-        val codigoIzq = buscarCodigo(izq, c, camino :+ 0)
-        if (codigoIzq.nonEmpty) codigoIzq
-        else buscarCodigo(der, c, camino :+ 1)
+    def codificarAux(arbolActual: ArbolH, char: Char): List[Bit] = {
+      arbolActual match {
+        case Hoja(_, _) => List()
+        case Nodo(izq, der, _, _) =>
+          if (cars(izq).contains(char)) {
+            0 :: codificarAux(izq, char)
+          } else {
+            1 :: codificarAux(der, char)
+          }
+      }
     }
 
-    texto match {
-      case Nil => Nil
-      case c :: tail => buscarCodigo(arbol, c, Nil) ::: codificar(arbol)(tail)
+    var resultado: List[Bit] = List()
+    for (char <- texto) {
+      resultado = resultado ::: codificarAux(arbol, char)
     }
+    resultado
+
   }
 
   // Parte 4b: Codificando usando tablas de codigos
   type TablaCodigos = List[(Char, List[Bit])]
 
-  def codigoEnBits(tabla: TablaCodigos)(car: Char): List[Bit] = tabla match {
-    case Nil => Nil
-    case (c, bits) :: tail => if (c == car) bits else codigoEnBits(tail)(car)
+  def codigoEnBits(tabla: TablaCodigos)(car: Char): List[Bit] = {
+    tabla match {
+      case Nil => List()
+      case (charActual, codigoActual) :: resto =>
+        if (charActual == car) {
+          codigoActual
+        } else codigoEnBits(resto)(car)
+    }
+
   }
 
   def mezclarTablasDeCodigos(a: TablaCodigos, b: TablaCodigos): TablaCodigos = {
-    def agregarBit(tabla: TablaCodigos, bit: Bit): TablaCodigos = tabla match {
-      case Nil => Nil
-      case (c, bits) :: tail => (c, bit :: bits) :: agregarBit(tail, bit)
-    }
-    agregarBit(a, 0) ::: agregarBit(b, 1)
+    val parteIzq = a.map { case (char, codigo) => (char, 0 :: codigo) }
+    val parteDer = b.map { case (char, codigo) => (char, 1 :: codigo) }
+    parteIzq ::: parteDer
+
   }
 
-  def convertir(arbol: ArbolH): TablaCodigos = arbol match {
-    case Hoja(c, _) => List((c, Nil))
-    case Nodo(izq, der, _, _) =>
-      mezclarTablasDeCodigos(convertir(izq), convertir(der))
+  def convertir(arbol: ArbolH): TablaCodigos = {
+    arbol match {
+      case Hoja(car, _) => List((car, List()))
+      case Nodo(izq, der, _, _) =>
+        val tablaIzq = convertir(izq)
+        val tablaDer = convertir(der)
+        mezclarTablasDeCodigos(tablaIzq, tablaDer)
+    }
+
   }
 
   def codificarRapido(arbol: ArbolH)(texto: List[Char]): List[Bit] = {
     val tabla = convertir(arbol)
-    def codificarConTabla(texto: List[Char]): List[Bit] = texto match {
-      case Nil => Nil
-      case c :: tail => codigoEnBits(tabla)(c) ::: codificarConTabla(tail)
-    }
-    codificarConTabla(texto)
+    texto.flatMap(codigoEnBits(tabla))
   }
+  
 }
