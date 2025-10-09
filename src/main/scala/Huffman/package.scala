@@ -5,14 +5,20 @@ package object Huffman {
   case class Hoja(car: Char, peso: Int) extends ArbolH
 
   // Parte 1: Funciones esenciales y sencillas
-  def peso(arbol: ArbolH): Int = arbol match {
-    case Hoja(car, peso) => peso
-    case Nodo(izq, der, cars, peso) => peso
+  def peso(arbol: ArbolH): Int = {
+    arbol match {
+      case Hoja(car, peso) => peso
+      case Nodo(izq, der, cars, peso) => peso
+    }
+
   }
 
-  def cars(arbol: ArbolH): List[Char] = arbol match {
-    case Hoja(car, peso) => List(car)
-    case Nodo(izq, der, cars, peso) => cars
+  def cars(arbol: ArbolH): List[Char] = {
+    arbol match {
+      case Hoja(car, peso) => List(car)
+      case Nodo(izq, der, cars, peso) => cars
+    }
+    
   }
 
   def hacerNodoArbolH(izq: ArbolH, der: ArbolH) =
